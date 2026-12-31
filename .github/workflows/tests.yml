@@ -1,0 +1,45 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - if: matrix.os == 'ubuntu-latest'
+        run: npx playwright install --with-deps chromium && npm run test:browser
+
+  # Vérifie lancer.sh sur un système où Node.js n'est pas installé.
+  installation-linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:24.04', 'debian:12', 'fedora:latest']
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker run --rm -v "$PWD:/projet" -w /projet ${{ matrix.image }} bash tests/installation.sh
+
+  installation-macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: env PATH=/usr/bin:/bin:/usr/sbin:/sbin bash tests/installation.sh
